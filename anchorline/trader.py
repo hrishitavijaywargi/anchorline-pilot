@@ -37,7 +37,12 @@ def enter_approved(broker, day: str, cfg: dict) -> int:
         snap = broker.snapshots([tk]).get(tk, {})
         last = ((snap.get("latestTrade") or {}).get("p"))
         prev = ((snap.get("prevDailyBar") or {}).get("c"))
-        ask = ((snap.get("latestQuote") or {}).get("ap")) or last
+        qt = snap.get("latestQuote") or {}
+        bid, ask = qt.get("bp") or 0, qt.get("ap") or 0
+        # IEX "last trade" can be stale on thin names: prefer the live quote midpoint when it is sane
+        if bid > 0 and ask > 0 and (ask - bid) / ask < 0.02:
+            last = round((bid + ask) / 2, 2)
+        ask = ask or last
         if not last or not prev:
             ex("UPDATE candidates SET status='skipped', reasons=? WHERE id=?", (json.dumps(["no_live_price"]), c["id"]))
             continue
@@ -57,7 +62,7 @@ def enter_approved(broker, day: str, cfg: dict) -> int:
             ex("UPDATE candidates SET status='skipped', reasons=? WHERE id=?", (json.dumps(["cash_check_failed"]), c["id"]))
             continue
         stop = round(last * (1 - c["stop_loss_pct"]), 2)
-        target = round(last * (1 + c["take_profit_pct"]), 2)
+        target = round(max(last * (1 + c["take_profit_pct"]), limit * 1.01 + 0.02), 2)  # Alpaca: target must clear the base price
         tid = trade_id_for(day, tk)
         # record intent BEFORE sending so a crash/retry can never double-order
         ex("INSERT OR IGNORE INTO trades(id,candidate_id,ticker,status,entry_day,qty_planned,planned_hold_days,stop_price,"
