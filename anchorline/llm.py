@@ -44,13 +44,13 @@ def discover_gemini_model(key: str) -> str | None:
 
 
 def model() -> str:
-    return C.env("LLM_MODEL") or _discovered or ("gemini-flash-latest" if provider() == "gemini" else "claude-haiku-5-5")
+    return C.env("LLM_MODEL") or _discovered or ("gemini-3-flash-preview" if provider() == "gemini" else "claude-haiku-5-5")
 
 
 def _price(m: str) -> tuple[float, float]:
     if C.env("LLM_PRICE_IN") and C.env("LLM_PRICE_OUT"):
         return float(C.env("LLM_PRICE_IN")), float(C.env("LLM_PRICE_OUT"))
-    return PRICES.get(m, (0.0, 0.0))
+    return PRICES.get(m, (0.30, 2.50) if m.startswith("gemini") else (0.0, 0.0))  # unknown Gemini model: estimate at 2.5-flash list price
 
 
 def _parse_json(text: str):
@@ -72,7 +72,7 @@ def call_json(system: str, user: str, purpose: str, max_tokens=6000, retries=3):
         log("llm_no_key", level="warn", purpose=purpose)
         return None
     m0, p = model(), provider()
-    rotation = [m0] + [x for x in ("gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite") if x != m0]
+    rotation = [m0] + [x for x in ("gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest") if x != m0]
     delay = 2.0
     m = m0
     for i in range(retries + 3):
