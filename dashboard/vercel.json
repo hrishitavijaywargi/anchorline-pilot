@@ -1,11 +1,29 @@
 {
   "cleanUrls": true,
-  "git": { "deploymentEnabled": { "data": false } },
+  "git": {
+    "deploymentEnabled": {
+      "data": false
+    }
+  },
   "rewrites": [
-    { "source": "/karthik", "destination": "/karthik.html" },
-    { "source": "/owner", "destination": "/owner.html" },
-    { "source": "/family/:id", "destination": "/family.html" },
-    { "source": "/trade/:id", "destination": "/trade.html" }
+    {
+      "source": "/family/:id",
+      "destination": "/family"
+    },
+    {
+      "source": "/trade/:id",
+      "destination": "/trade"
+    }
   ],
-  "headers": [{ "source": "/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=60" }] }]
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=60"
+        }
+      ]
+    }
+  ]
 }
