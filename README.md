@@ -32,7 +32,7 @@ GitHub Actions + Vercel hosting. `db.py` is plain SQL, so moving to Postgres mea
 | News ingestion (continuous, every 10 min) | all day | all day |
 | LLM analysis of the last ~24h, deterministic filters | 18:30 | 08:00 |
 | **Daily report email** (even on quiet days) | 19:30 | 09:00 |
-| Entries (marketable limit bracket orders, skip gap-ups) | 20:05–21:00 | 09:35–11:30 |
+| Entries (marketable limit bracket orders, skip gap-ups); analysis re-runs every 30 min for fresh news | 20:05–23:30 | 09:35–13:00 |
 | Monitoring, 10% cap trim, stop/target (broker-side) | 20:00–02:30 | 09:30–16:00 |
 | Force-close positions at their limit (all positions on the last day) | 01:45 | 15:15 |
 | Reconcile, learning update, daily snapshot, cost roll-up | after 02:35 | after 16:05 |
@@ -57,7 +57,7 @@ Times come from Alpaca's market clock/calendar, not hard-coded holidays.
 
 ## Strategy
 
-Event-driven, 1–3 day holds. The LLM (Gemini free tier by default; Anthropic supported) reads up to 60 fresh items and may
+Event-driven, 1–3 day holds. The LLM (Gemini free tier by default, `gemini-3-flash-preview` with automatic fallbacks, because Google retired the 2.5 models for new accounts; Anthropic supported) reads up to 30 fresh items per pass and may
 propose only items with a concrete, near-term positive catalyst (earnings/guidance beats, contracts, M&A targets, approvals,
 analyst/insider/activist actions). Quiet days produce no trade. Code then filters: tradable, price > $5, average daily dollar
 volume ≥ $20M, news ≤ 24h old, not already priced in (skips if the stock gapped up > 3% vs the prior close at entry time),
@@ -95,13 +95,15 @@ Data comes from the DB (reconciled with Alpaca), never hard-coded. Mobile-friend
 3. Equal 1/14 family split (the brief gives none); editable in `config.FAMILIES`.
 4. Learning success = beat SPY over the holding period.
 5. LLM cost logged per call at list price; free-tier use shown as shadow cost; hosting $0 (GitHub Actions + Vercel).
-6. Pilot window defaults to 14–18 Dec 2026 (`PILOT_START` / `PILOT_END` variables).
+6. An emailed change can shorten the holding period but never extend it beyond 3 trading days (the brief's limit).
+7. Reference price for entries is the live quote midpoint (IEX last-trade can be stale); the take-profit is kept above the order's base price.
+8. Pilot window defaults to 14–18 Dec 2026 (`PILOT_START` / `PILOT_END` variables).
 
 ## Run it
 
 ```bash
 pip install -r requirements.txt
-python -m pytest -q                  # 22 tests incl. every hard rule and a fake-broker trade lifecycle
+python -m pytest -q                  # 27 tests incl. every hard rule and a fake-broker trade lifecycle
 cp .env.example .env                 # fill in paper keys, Gmail app password, LLM key
 python -m anchorline.run dry         # one tick, no orders, no emails
 python -m anchorline.run tick        # one real tick
@@ -111,3 +113,12 @@ python -m anchorline.run loop 350    # what the GitHub Action runs
 GitHub setup: repo **secrets** `ALPACA_API_KEY`, `ALPACA_SECRET_KEY`, `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD`, `LLM_API_KEY`;
 **variables** `ALERT_EMAIL`, `SEC_USER_AGENT`, `DASHBOARD_URL`, `PILOT_START`, `PILOT_END`. Vercel: import the repo with root
 directory `dashboard`; set the owner/repo in `dashboard/config.js`. Never commit keys; `.env` is git-ignored.
+
+## Known limitations (honest list)
+* Form 4 insider filings and BLS/BEA calendars are not ingested; GlobeNewswire currently blocks our requests (403), so Alpaca News and SEC EDGAR carry most items.
+* With only a few sessions inside the window, 20 completed trades may not be reachable; the quality bar is deliberately not lowered.
+* Email authentication relies on Gmail's `Authentication-Results` header; the live LLM classifier is backed by a deterministic parser.
+* Runs on GitHub Actions (a successor run is always queued by cron); a gap of a few minutes between loops is possible.
+* The dashboard reads `data` branch JSON via raw.githubusercontent.com (CDN cache of ~5 min).
+
+See `CHECKLIST.md` for the rule-by-rule verification.

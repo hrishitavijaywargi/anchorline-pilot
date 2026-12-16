@@ -123,7 +123,7 @@ def test_paper_guard(monkeypatch):
 
 def test_validate_rules_bounds_and_coherence():
     clean, notes = rules.validate_rules({"max_position_pct": 0.05, "junk": 1, "max_hold_days": 99}, CFG)
-    assert clean["max_position_pct"] == 0.05 and clean["max_hold_days"] == 10 and clean["entry_target_pct"] <= 0.04
+    assert clean["max_position_pct"] == 0.05 and clean["max_hold_days"] == 3 and clean["entry_target_pct"] <= 0.04
     assert any("unknown" in n for n in notes)
 
 

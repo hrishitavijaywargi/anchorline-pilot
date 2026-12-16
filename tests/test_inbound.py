@@ -54,4 +54,4 @@ def test_injection_cannot_touch_safeguards(monkeypatch):
 
 def test_out_of_bounds_clamped(monkeypatch):
     run(monkeypatch, [msg(C.AUTHORIZED_SENDER, "hold for 99 days maximum")])
-    assert current_rules()["max_hold_days"] == 10
+    assert current_rules()["max_hold_days"] == 3

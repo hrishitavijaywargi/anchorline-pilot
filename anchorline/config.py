@@ -47,7 +47,7 @@ BOUNDS = {
     "max_position_pct": (0.01, 0.25),
     "entry_target_pct": (0.005, 0.20),
     "min_cash_pct": (0.05, 0.90),
-    "max_hold_days": (1, 10),
+    "max_hold_days": (1, 3),     # the brief says 3 trading days: an emailed change can shorten, never extend
     "max_new_per_day": (0, 10),
     "min_price": (1.0, 1000.0),
     "min_adv_usd": (1_000_000, 1_000_000_000),
