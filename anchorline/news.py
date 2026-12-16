@@ -158,7 +158,7 @@ def ingest_edgar() -> int:
 def ingest_rss() -> int:
     n = 0
     for name, url in RSS_FEEDS:
-        r = _get(url)
+        r = _get(url, headers={"User-Agent": "Mozilla/5.0 (compatible; AnchorlineResearch/1.0)"})
         if r is None or r.status_code != 200:
             log("news_source_error", level="warn", source=name, status=getattr(r, "status_code", None)); continue
         try:

@@ -54,6 +54,8 @@ def analyze(broker, day: str, cfg: dict) -> dict:
                for i in items]
     out = llm.call_json(SYSTEM, "MACRO CONTEXT (risk filter only, not a trigger):\n" + json.dumps(macro) +
                         "\n\nNEWS ITEMS:\n" + json.dumps(payload), "pre_market_analysis")
+    if out is None:  # LLM unavailable: NOT "no candidates". Leave the day un-analysed so the next tick retries.
+        raise RuntimeError("LLM analysis failed; will retry")
     by_id = {i["id"]: i for i in items}
     cands = (out or {}).get("candidates", []) if isinstance(out, dict) else []
     log("llm_candidates", n=len(cands))

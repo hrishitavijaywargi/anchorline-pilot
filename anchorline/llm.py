@@ -21,8 +21,30 @@ def provider() -> str:
     return (C.env("LLM_PROVIDER", "gemini") or "gemini").lower()
 
 
+_discovered: str | None = None
+
+
+def discover_gemini_model(key: str) -> str | None:
+    """Model names change; ask the API which generateContent models this key can use and pick a current Flash."""
+    global _discovered
+    if _discovered:
+        return _discovered
+    try:
+        r = requests.get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
+                         headers={"x-goog-api-key": key}, timeout=30)
+        names = [m["name"].split("/")[-1] for m in r.json().get("models", [])
+                 if "generateContent" in m.get("supportedGenerationMethods", [])]
+        good = [n for n in names if "flash" in n and not any(x in n for x in ("lite", "image", "tts", "live", "audio", "thinking", "preview-0", "exp"))]
+        good.sort(key=lambda n: [int(x) if x.isdigit() else 0 for x in __import__("re").findall(r"\d+", n)], reverse=True)
+        _discovered = (good or names or [None])[0]
+        log("llm_model_discovered", model=_discovered, available=names[:15])
+    except Exception as e:  # noqa: BLE001
+        log("llm_discovery_failed", level="warn", error=str(e)[:200])
+    return _discovered
+
+
 def model() -> str:
-    return C.env("LLM_MODEL", "gemini-2.5-flash" if provider() == "gemini" else "claude-haiku-5-5")
+    return C.env("LLM_MODEL") or _discovered or ("gemini-2.5-flash" if provider() == "gemini" else "claude-haiku-5-5")
 
 
 def _price(m: str) -> tuple[float, float]:
@@ -51,7 +73,7 @@ def call_json(system: str, user: str, purpose: str, max_tokens=6000, retries=3):
         return None
     m, p = model(), provider()
     delay = 2.0
-    for i in range(retries):
+    for i in range(retries + 1):
         try:
             if p == "gemini":
                 r = requests.post(
@@ -62,6 +84,8 @@ def call_json(system: str, user: str, purpose: str, max_tokens=6000, retries=3):
                           "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json",
                                                "maxOutputTokens": max_tokens}},
                     timeout=90)
+                if r.status_code == 404 and not C.env("LLM_MODEL") and discover_gemini_model(key) and discover_gemini_model(key) != m:
+                    m = discover_gemini_model(key); continue
                 if r.status_code in (429, 500, 503) and i < retries - 1:
                     time.sleep(delay); delay *= 2; continue
                 r.raise_for_status()
