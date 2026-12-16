@@ -18,7 +18,7 @@ from . import analyst, config as C, export, learning, mail, report, trader
 from .broker import Alpaca
 from .db import add_cost, connect, current_rules, ex, job_done, log, mark_job, now_iso, q, q1
 
-T_ANALYSIS, T_REPORT, T_ENTRY_START, T_ENTRY_END = dt.time(8, 0), dt.time(9, 0), dt.time(9, 35), dt.time(11, 30)
+T_ANALYSIS, T_REPORT, T_ENTRY_START, T_ENTRY_END = dt.time(8, 0), dt.time(9, 0), dt.time(9, 35), dt.time(13, 0)
 T_CLOSE_DONE = dt.time(16, 5)
 
 

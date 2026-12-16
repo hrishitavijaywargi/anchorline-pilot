@@ -43,14 +43,14 @@ def analyze(broker, day: str, cfg: dict) -> dict:
     now = dt.datetime.now(dt.timezone.utc)
     cutoff = (now - dt.timedelta(hours=cfg["news_max_age_hours"] + 2)).isoformat(timespec="seconds")
     items = q("SELECT * FROM news_items WHERE kind IN ('stock','filing') AND published_at>=? AND status='new' "
-              "ORDER BY (kind='filing') DESC, published_at DESC LIMIT 60", (cutoff,))
+              "ORDER BY (kind='filing') DESC, published_at DESC LIMIT 40", (cutoff,))
     macro = q("SELECT headline,published_at FROM news_items WHERE kind='macro' ORDER BY published_at DESC LIMIT 8")
     log("analysis_start", items=len(items), day=day)
     summary = {"items": len(items), "proposed": 0, "approved": 0, "rejected": 0}
     if not items:
         return summary
     payload = [{"news_id": i["id"], "source": i["source"], "published_at": i["published_at"],
-                "tickers": json.loads(i["tickers"]), "headline": i["headline"], "summary": (i["summary"] or "")[:500]}
+                "tickers": json.loads(i["tickers"]), "headline": i["headline"], "summary": (i["summary"] or "")[:300]}
                for i in items]
     out = llm.call_json(SYSTEM, "MACRO CONTEXT (risk filter only, not a trigger):\n" + json.dumps(macro) +
                         "\n\nNEWS ITEMS:\n" + json.dumps(payload), "pre_market_analysis")

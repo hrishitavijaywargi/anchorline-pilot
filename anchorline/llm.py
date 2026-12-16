@@ -44,7 +44,7 @@ def discover_gemini_model(key: str) -> str | None:
 
 
 def model() -> str:
-    return C.env("LLM_MODEL") or _discovered or ("gemini-2.5-flash" if provider() == "gemini" else "claude-haiku-5-5")
+    return C.env("LLM_MODEL") or _discovered or ("gemini-flash-latest" if provider() == "gemini" else "claude-haiku-5-5")
 
 
 def _price(m: str) -> tuple[float, float]:
@@ -83,7 +83,7 @@ def call_json(system: str, user: str, purpose: str, max_tokens=6000, retries=3):
                           "contents": [{"role": "user", "parts": [{"text": user}]}],
                           "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json",
                                                "maxOutputTokens": max_tokens}},
-                    timeout=90)
+                    timeout=100)
                 if r.status_code == 404 and not C.env("LLM_MODEL") and discover_gemini_model(key) and discover_gemini_model(key) != m:
                     m = discover_gemini_model(key); continue
                 if r.status_code in (429, 500, 503) and i < retries - 1:
@@ -97,7 +97,7 @@ def call_json(system: str, user: str, purpose: str, max_tokens=6000, retries=3):
                 r = requests.post("https://api.anthropic.com/v1/messages",
                                   headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
                                   json={"model": m, "max_tokens": max_tokens, "temperature": 0.2, "system": system,
-                                        "messages": [{"role": "user", "content": user}]}, timeout=90)
+                                        "messages": [{"role": "user", "content": user}]}, timeout=100)
                 if r.status_code in (429, 500, 529) and i < retries - 1:
                     time.sleep(delay); delay *= 2; continue
                 r.raise_for_status()
