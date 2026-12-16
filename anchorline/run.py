@@ -75,9 +75,12 @@ def tick(broker: Alpaca, dry=False):
             if t >= dt.time(9, 45):
                 _step("reprotect", trader.reprotect, broker, cfg)
                 _step("cap", trader.enforce_cap_and_untracked, broker, cfg)
-            if T_ENTRY_START <= t < T_ENTRY_END and job_done("analysis", ds) and not job_done("entries", ds):
-                if _step("entries", trader.enter_approved, broker, ds, cfg) is not None:
-                    mark_job("entries", ds)
+            if T_ENTRY_START <= t < T_ENTRY_END and job_done("analysis", ds):
+                bucket = f"{ds}-{t.hour}{t.minute // 30}"
+                if not job_done("analysis_refresh", bucket):  # pick up news that arrived since the last pass
+                    if _step("analysis_refresh", analyst.analyze, broker, ds, cfg) is not None:
+                        mark_job("analysis_refresh", bucket)
+                _step("entries", trader.enter_approved, broker, ds, cfg)  # idempotent: candidate status gates every order
             _step("exits", trader.manage_exits, broker, cfg, cal, now_et, eff_end)
         if not clock["is_open"] and t >= T_CLOSE_DONE and not job_done("eod", ds):
             _eod(broker, ds, spy, cfg, eff_end)
