@@ -43,7 +43,7 @@ def analyze(broker, day: str, cfg: dict) -> dict:
     now = dt.datetime.now(dt.timezone.utc)
     cutoff = (now - dt.timedelta(hours=cfg["news_max_age_hours"] + 2)).isoformat(timespec="seconds")
     items = q("SELECT * FROM news_items WHERE kind IN ('stock','filing') AND published_at>=? AND status='new' "
-              "ORDER BY (kind='filing') DESC, published_at DESC LIMIT 40", (cutoff,))
+              "ORDER BY (kind='filing') DESC, published_at DESC LIMIT 30", (cutoff,))
     macro = q("SELECT headline,published_at FROM news_items WHERE kind='macro' ORDER BY published_at DESC LIMIT 8")
     log("analysis_start", items=len(items), day=day)
     summary = {"items": len(items), "proposed": 0, "approved": 0, "rejected": 0}

@@ -71,9 +71,13 @@ def call_json(system: str, user: str, purpose: str, max_tokens=6000, retries=3):
     if not key:
         log("llm_no_key", level="warn", purpose=purpose)
         return None
-    m, p = model(), provider()
+    m0, p = model(), provider()
+    rotation = [m0] + [x for x in ("gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite") if x != m0]
     delay = 2.0
-    for i in range(retries + 1):
+    m = m0
+    for i in range(retries + 3):
+        if p == "gemini":
+            m = rotation[i % len(rotation)] if not C.env("LLM_MODEL") else m0
         try:
             if p == "gemini":
                 r = requests.post(
@@ -82,12 +86,20 @@ def call_json(system: str, user: str, purpose: str, max_tokens=6000, retries=3):
                     json={"systemInstruction": {"parts": [{"text": system}]},
                           "contents": [{"role": "user", "parts": [{"text": user}]}],
                           "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json",
-                                               "maxOutputTokens": max_tokens}},
-                    timeout=100)
+                                               "maxOutputTokens": max_tokens,
+                                               "thinkingConfig": {"thinkingBudget": 0}}},
+                    timeout=50)
+                if r.status_code == 400 and "hinking" in r.text:  # model rejects the thinking switch: retry plain
+                    r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
+                                      headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                                      json={"systemInstruction": {"parts": [{"text": system}]},
+                                            "contents": [{"role": "user", "parts": [{"text": user}]}],
+                                            "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json",
+                                                                 "maxOutputTokens": max_tokens}}, timeout=50)
                 if r.status_code == 404 and not C.env("LLM_MODEL") and discover_gemini_model(key) and discover_gemini_model(key) != m:
                     m = discover_gemini_model(key); continue
-                if r.status_code in (429, 500, 503) and i < retries - 1:
-                    time.sleep(delay); delay *= 2; continue
+                if r.status_code in (429, 500, 503):
+                    time.sleep(min(delay, 4)); continue
                 r.raise_for_status()
                 d = r.json()
                 txt = d["candidates"][0]["content"]["parts"][0]["text"]
@@ -110,5 +122,5 @@ def call_json(system: str, user: str, purpose: str, max_tokens=6000, retries=3):
             return _parse_json(txt)
         except Exception as e:  # noqa: BLE001
             log("llm_error", level="warn", purpose=purpose, attempt=i, error=str(e)[:300])
-            time.sleep(delay); delay *= 2
+            time.sleep(2)
     return None
