@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><main id="m"><p class="card">Loading…</p></main>
+<script src="/config.js"></script><script src="/app.js"></script><script>
+shell("Mr Anand: portfolio summary", "Anchorline Capital pilot");
+load().then(d => { if (!d) return; fresh(d);
+  const cl = d.trades.filter(t => t.status === "closed"), best = cl.slice().sort((a, b) => b.ret - a.ret)[0], worst = cl.slice().sort((a, b) => a.ret - b.ret)[0];
+  const open = d.positions.length, r = ret(d), s = spyRet(d);
+  const status = !d.completed && !open ? "Waiting for the first qualifying news; no trades yet." :
+    `${r >= 0 ? "Up" : "Down"} ${Math.abs(r * 100).toFixed(2)}%${s != null ? (r >= (s || 0) ? ", ahead of" : ", behind") + " the S&P 500 (SPY)" : ""}; ${open} position${open === 1 ? "" : "s"} open, ${d.completed} trade${d.completed === 1 ? "" : "s"} completed.`;
+  $("#m").innerHTML = `<div class="card"><div class="mut">Portfolio value</div><div class="big">${money(d.equity)}</div><div class="status">${esc(status)}</div></div>
+  <div class="grid"><div class="card kpi"><b class="${cls(r)}">${pct(r)}</b><span>Return since start</span></div>
+  <div class="card kpi"><b class="${cls(s)}">${pct(s)}</b><span>SPY (market) same period</span></div>
+  <div class="card kpi"><b>${d.completed}</b><span>Completed trades (goal ${d.target_trades})</span></div>
+  <div class="card kpi"><b>${d.completed ? Math.round(d.wins / d.completed * 100) + "%" : "n/a"}</b><span>Win rate</span></div></div>
+  <div class="card"><h2>Best and worst trade</h2><p>Best: ${best ? esc(best.ticker) + " " + pct(best.ret) : "n/a"}<br>Worst: ${worst ? esc(worst.ticker) + " " + pct(worst.ret) : "n/a"}</p></div>
+  <div class="card"><h2>Progress</h2>${lineChart(curves(d), { fmt: v => "$" + Math.round(v).toLocaleString() })}</div>
+  <div class="card mut">The system only trades when a specific news event justifies it, never puts more than ${(d.rules.max_position_pct * 100).toFixed(0)}% in one stock, and sells within ${d.rules.max_hold_days} trading days. <a href="/karthik">Full detail</a></div>`;
+});
+</script></body></html>

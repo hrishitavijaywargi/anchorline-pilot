@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><main id="m"><p class="card">Loading…</p></main>
+<script src="/config.js"></script><script src="/app.js"></script><script>
+load().then(d => { if (!d) return;
+  const id = (location.pathname.split("/").filter(Boolean)[1] || new URLSearchParams(location.search).get("f") || d.representative_family).toUpperCase();
+  const f = d.families[id] || d.families[d.representative_family], fid = d.families[id] ? id : d.representative_family;
+  shell(`${f.name}: your share`, "Anchorline Capital pilot (paper account). Representative family view");
+  fresh(d);
+  const start = d.start_equity * f.share, now = d.equity * f.share, pnl = now - start;
+  const c = curves(d)[0].pts.map(p => [p[0], p[1] * f.share]);
+  $("#m").innerHTML = `<div class="grid"><div class="card kpi"><b>${money(start)}</b><span>Starting allocation (${(f.share * 100).toFixed(2)}% of the portfolio)</span></div>
+   <div class="card kpi"><b>${money(now)}</b><span>Current value</span></div>
+   <div class="card kpi"><b class="${cls(pnl)}">${money(pnl)}</b><span>Profit / loss</span></div>
+   <div class="card kpi"><b class="${cls(pnl)}">${pct(ret(d))}</b><span>Return</span></div></div>
+   <div class="card"><h2>Your share over time</h2>${lineChart([{ name: f.name, color: "#1f4e8c", pts: c }], { fmt: v => "$" + Math.round(v).toLocaleString() })}</div>
+   <div class="card"><h2>What the system is doing</h2><p>${d.completed} trades completed so far; ${d.positions.length} position(s) open. Each trade is made only because of a specific news item and is sold within ${d.rules.max_hold_days} trading days.</p></div>
+   <div class="card mut"><b>Assumption:</b> the brief does not give each family's share, so the 14 families are assumed to hold equal 1/14 shares of the $100,000 (${money(100000 / 14)} each). Other family views: ${Object.keys(d.families).map(k => `<a href="/family/${k}">${k}</a>`).join(" ")}</div>`;
+});
+</script></body></html>

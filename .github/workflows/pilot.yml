@@ -1,0 +1,57 @@
+name: pilot
+# Always-on engine on GitHub Actions: a ~5h50m loop that ticks every ~90s (inbox, news, analysis, report, orders, exits).
+# The cron below only keeps ONE successor run queued (concurrency group), so a new loop starts the moment the old one ends.
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "loop | tick | dry (dry = no orders, no emails)"
+        default: "loop"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pilot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+      GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'gemini' }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+      SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+      DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+      PILOT_START: ${{ vars.PILOT_START || '2026-12-14' }}
+      PILOT_END: ${{ vars.PILOT_END || '2026-12-18' }}
+      KILL_SWITCH: ${{ vars.KILL_SWITCH || '0' }}
+      DB_PATH: state/anchorline.db
+      STATE_DIR: state
+      PUSH_STATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Load state (data branch)
+        run: |
+          URL="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code --heads "$URL" data >/dev/null 2>&1; then
+            git clone --quiet --branch data --depth 1 "$URL" state
+          else
+            mkdir state && git -C state init -q && git -C state remote add origin "$URL"
+          fi
+      - name: Unit tests (rules must pass before anything trades)
+        run: python -m pytest -q
+      - name: Run
+        run: python -m anchorline.run ${{ github.event.inputs.mode == 'dry' && 'dry' || github.event.inputs.mode == 'tick' && 'tick' || 'loop 350' }}

@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><main id="m"><p class="card">Loading…</p></main>
+<script src="/config.js"></script><script src="/app.js"></script><script>
+shell("Karthik: full picture", "Anchorline Capital news-driven pilot (paper account)");
+load().then(d => { if (!d) return; fresh(d);
+  const cap = d.rules.max_position_pct, tr = d.trades, closed = tr.filter(t => t.status === "closed");
+  const hb = d.last_tick ? Math.round((Date.now() - Date.parse(d.last_tick)) / 60000) : null;
+  let h = `<div class="grid">
+   <div class="card kpi"><b>${money(d.equity)}</b><span>Portfolio value (start $100,000)</span></div>
+   <div class="card kpi"><b class="${cls(ret(d))}">${pct(ret(d))}</b><span>Return</span></div>
+   <div class="card kpi"><b class="${cls(spyRet(d))}">${pct(spyRet(d))}</b><span>SPY same period</span></div>
+   <div class="card kpi"><b>${d.completed} / ${d.target_trades}</b><span>Completed trades</span></div>
+   <div class="card kpi"><b>${money(d.cash)}</b><span>Cash (last close)</span></div>
+   <div class="card kpi"><b>${money(d.costs_total)}</b><span>Total running cost</span></div>
+   <div class="card kpi"><b class="${hb != null && hb < 10 ? "pos" : "neg"}">${hb == null ? "no tick yet" : hb + " min ago"}</b><span>Engine heartbeat</span></div></div>`;
+  h += `<div class="card"><h2>Equity curve vs SPY</h2>${lineChart(curves(d), { fmt: v => "$" + Math.round(v).toLocaleString() })}</div>`;
+  h += `<div class="card"><h2>Open positions vs ${(cap * 100).toFixed(0)}% cap</h2><table><tr><th>Symbol</th><th>Qty</th><th>Value</th><th>% of equity</th><th></th><th>Unrealised</th></tr>` +
+    (d.positions.length ? d.positions.map(p => `<tr><td>${esc(p.symbol)}</td><td>${p.qty}</td><td>${money(p.value)}</td><td>${(p.pct * 100).toFixed(1)}%</td><td style="width:30%"><div class="bar"><i class="${p.pct > cap ? "warn" : ""}" style="width:${Math.min(100, p.pct / cap * 100)}%"></i></div></td><td class="${cls(p.unrealized)}">${money(p.unrealized)}</td></tr>`).join("") : `<tr><td colspan=6 class="mut">Flat (no open positions)</td></tr>`) + `</table></div>`;
+  h += `<div class="card"><h2>Every trade</h2><table><tr><th>Trade ID</th><th>Status</th><th>Entry</th><th>Exit</th><th>P&L</th><th>vs SPY</th><th>Days</th><th>Why</th></tr>` +
+    (tr.length ? tr.map(t => `<tr><td><a href="/trade/${esc(t.id)}">${esc(t.id)}</a></td><td><span class="tag">${esc(t.status)}</span></td>
+     <td>${t.entry_price ? money(t.entry_price) + "<br><small class=mut>" + ts(t.entry_at) + "</small>" : "–"}</td>
+     <td>${t.exit_price ? money(t.exit_price) + "<br><small class=mut>" + ts(t.exit_at) + " · " + esc(t.exit_reason) + "</small>" : esc(t.exit_reason || "–")}</td>
+     <td class="${cls(t.pnl)}">${t.pnl != null ? money(t.pnl) + " (" + pct(t.ret) + ")" : "–"}</td><td class="${cls(t.spy_ret)}">${pct(t.spy_ret)}</td><td>${t.planned_hold_days || ""}</td>
+     <td><details><summary>reason &amp; news</summary><p>${esc(t.reason)}</p><p><b>${esc(t.news_source)}</b> · ${ts(t.news_published_at)}<br><a href="${esc(t.news_url)}" target="_blank" rel="noopener">${esc(t.news_headline)}</a></p><p class="mut">${esc(t.planned_exit)}</p><p class="mut">score ${t.score} (confidence ${t.confidence}, source trust ${(t.trust || 0).toFixed(2)})</p></details></td></tr>`).join("") : `<tr><td colspan=8 class="mut">No trades yet. A quiet day with no qualifying news is a valid outcome.</td></tr>`) + `</table></div>`;
+  const keys = d.trust.filter(s => !s.key.includes("|"));
+  h += `<div class="card"><h2>Source trust (Beta posterior, learned from trade outcomes)</h2><table><tr><th>Source</th><th>Trust</th><th>Wins/Losses vs SPY</th></tr>` +
+    d.trust.map(s => `<tr><td>${esc(s.key)}</td><td>${(s.trust).toFixed(3)}</td><td>${(s.a - 2)} / ${(s.b - 2)}</td></tr>`).join("") + `</table>` +
+    (d.trust_history.length ? `<h3>Trust updates (before → after)</h3><table>` + d.trust_history.slice(-15).reverse().map(x => `<tr><td>${ts(x.ts)}</td><td>${esc(x.key)}</td><td>${esc(x.trade_id)}</td><td>${esc(x.outcome)}</td><td>${x.before.toFixed(3)} → ${x.after.toFixed(3)}</td></tr>`).join("") + `</table>` : `<p class="mut">No closed trades yet, so no learning updates.</p>`) + `</div>`;
+  h += `<div class="card"><h2>Condition-change log (rules in force: v${d.config_versions.at(-1)?.version})</h2><table><tr><th>v</th><th>Effective</th><th>Source</th><th>Diff</th><th>Interpretation</th></tr>` +
+    d.config_versions.slice().reverse().map(c => `<tr><td>${c.version}</td><td>${ts(c.effective_at)}</td><td>${esc(c.source.slice(0, 40))}</td><td><code>${esc(c.diff)}</code></td><td>${esc(c.interpretation)}</td></tr>`).join("") + `</table><details><summary>current rules</summary><pre>${esc(JSON.stringify(d.rules, null, 1))}</pre></details></div>`;
+  h += `<div class="card"><h2>Daily running cost</h2><table><tr><th>Day (ET)</th><th>LLM calls</th><th>Tokens in/out</th><th>Cost (USD)</th></tr>` +
+    d.costs_by_day.map(c => `<tr><td>${c.day}</td><td>${c.calls}</td><td>${c.tin}/${c.tout}</td><td>$${(c.usd || 0).toFixed(4)}</td></tr>`).join("") + `</table><details><summary>per-call log</summary><table>` +
+    d.recent_costs.map(c => `<tr><td>${ts(c.ts)}</td><td>${esc(c.category)}</td><td>${esc(c.model)}</td><td>${esc(c.purpose)}</td><td>${c.tokens_in}/${c.tokens_out}</td><td>$${(c.usd || 0).toFixed(5)}</td></tr>`).join("") + `</table></details>
+    <p class="mut">Token cost = tokens × list price per model (free tier shown as shadow cost). Hosting (GitHub Actions + Vercel) is $0.</p></div>`;
+  h += `<div class="card"><h2>Candidates (incl. rejected, with reasons)</h2><table><tr><th>Day</th><th>Ticker</th><th>Event</th><th>Score</th><th>Status</th><th>Reasons</th></tr>` +
+    d.candidates.map(c => `<tr><td>${c.day}</td><td>${esc(c.ticker)}</td><td>${esc(c.event_type)}</td><td>${(c.score || 0).toFixed(2)}</td><td>${esc(c.status)}</td><td>${esc((JSON.parse(c.reasons || "[]")).join(", "))}</td></tr>`).join("") + `</table></div>`;
+  h += `<div class="card"><h2>Email log</h2><table><tr><th>When</th><th>Dir</th><th>From → To</th><th>Subject</th><th>Class</th><th>Auth</th><th>Action</th></tr>` +
+    d.emails.map(e => `<tr><td>${ts(e.ts)}</td><td>${e.direction}</td><td>${esc(e.sender)} → ${esc(e.recipient)}</td><td>${esc(e.subject)}</td><td>${esc(e.classification || "")}</td><td>${e.direction === "in" ? (e.authenticated ? "✔" : "✘") : ""}</td><td>${esc(e.action)} <small class=mut>${esc(e.note || "")}</small></td></tr>`).join("") + `</table></div>`;
+  h += `<div class="card"><h2>Assumptions</h2><ul>${d.assumptions.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>`;
+  h += `<div class="card"><h2>Recent system log</h2><details><summary>show</summary><table>${d.recent_logs.map(l => `<tr><td>${ts(l.ts)}</td><td>${l.level}</td><td>${esc(l.event)}</td><td><small>${esc((l.data || "").slice(0, 160))}</small></td></tr>`).join("")}</table></details></div>`;
+  $("#m").innerHTML = h;
+});
+</script></body></html>

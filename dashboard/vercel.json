@@ -1,0 +1,11 @@
+{
+  "cleanUrls": true,
+  "git": { "deploymentEnabled": { "data": false } },
+  "rewrites": [
+    { "source": "/karthik", "destination": "/karthik.html" },
+    { "source": "/owner", "destination": "/owner.html" },
+    { "source": "/family/:id", "destination": "/family.html" },
+    { "source": "/trade/:id", "destination": "/trade.html" }
+  ],
+  "headers": [{ "source": "/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=60" }] }]
+}
