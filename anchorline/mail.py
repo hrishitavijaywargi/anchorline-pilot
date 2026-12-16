@@ -164,7 +164,9 @@ def handle_inbound(broker=None) -> int:
         ok, why = authenticate(msg)
         if not ok:
             ex("INSERT INTO emails(direction,ts,message_id,sender,recipient,subject,body,classification,authenticated,action,note) "
-               "VALUES('in',?,?,?,?,?,?,?,0,?,?)", (now_iso(), mid, addr, ME(), subj, body[:1500], "unverified", "ignored", why))
+               "VALUES('in',?,?,?,?,?,?,?,0,?,?)",
+               (now_iso(), mid, addr, ME(), subj if addr.lower().endswith("mesaschool.co") else "[redacted]", "",
+                "unverified", "ignored", why))  # body never stored; keeps unrelated mail out of the public repo
             log("email_ignored", sender=addr, reason=why); n += 1
             continue
         res = llm.call_json(CLASSIFY_SYSTEM, f"SUBJECT: {subj}\n\nBODY:\n<<<\n{body}\n>>>", "email_classify", 1500) or {}
