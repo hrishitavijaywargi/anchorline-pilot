@@ -1,17 +1,16 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><main id="m"><p class="card">Loading…</p></main>
-<script src="/config.js"></script><script src="/app.js"></script><script>
-const tid = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] || "");
-shell("Trade " + tid, "Permalink: matches the client_order_id in the Alpaca paper account");
-load().then(d => { if (!d) return; fresh(d);
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Trade | Anchorline Pilot</title><link rel="stylesheet" href="/style.css"></head><body>
+<script src="/config.js"></script><script src="/app.js"></script><script>const tid = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] || "");
+load().then(d => { if (!d) { shell("karthik", null, null); return; } shell("karthik", null, d); heartbeat(d);
   const t = d.trades.find(x => x.id === tid);
-  if (!t) { $("#m").innerHTML = `<div class="card">Trade ${esc(tid)} not found yet. <a href="/karthik">All trades</a></div>`; return; }
-  $("#m").innerHTML = `<div class="card"><h2>${esc(t.ticker)} · <span class="tag">${esc(t.status)}</span></h2>
-  <table><tr><th>Client order ID</th><td>${esc(t.id)}</td></tr><tr><th>Entry</th><td>${t.entry_price ? money(t.entry_price) + " × " + t.qty + " · " + ts(t.entry_at) : "not filled"}</td></tr>
-  <tr><th>Exit</th><td>${t.exit_price ? money(t.exit_price) + " · " + ts(t.exit_at) + " · " + esc(t.exit_reason) : esc(t.exit_reason || "open")}</td></tr>
-  <tr><th>P&amp;L</th><td class="${cls(t.pnl)}">${t.pnl != null ? money(t.pnl) + " (" + pct(t.ret) + "), SPY " + pct(t.spy_ret) : "open"}</td></tr>
-  <tr><th>Planned exit</th><td>${esc(t.planned_exit)}</td></tr></table></div>
-  <div class="card"><h2>Why this trade was made</h2><p>${esc(t.reason)}</p><p class="mut">Event type: ${esc(t.event_type)} · score ${t.score} (confidence ${t.confidence}, source trust ${(t.trust || 0).toFixed(2)})</p></div>
-  <div class="card"><h2>The news behind it</h2><p><b>${esc(t.news_source)}</b> · ${ts(t.news_published_at)}<br><a href="${esc(t.news_url)}" target="_blank" rel="noopener">${esc(t.news_headline)}</a><br><small class="mut">${esc(t.news_url)}</small></p></div>
-  <div class="card"><h2>Orders</h2><table><tr><th>Client order ID</th><th>Kind</th><th>Side</th><th>Qty</th><th>Filled</th><th>Avg price</th><th>Status</th></tr>${t.orders.map(o => `<tr><td>${esc(o.client_order_id || "(broker-generated leg)")}</td><td>${o.kind}</td><td>${o.side}</td><td>${o.qty}</td><td>${o.filled_qty}</td><td>${o.filled_avg_price ? money(o.filled_avg_price) : ""}</td><td>${o.status}</td></tr>`).join("")}</table></div>`;
+  if (!t) { $("#app").innerHTML = `<div class="card empty"><b>🔎</b>Trade ${esc(tid)} not found yet.<br><a href="/karthik#trades">← All trades</a></div>`; return; }
+  const pos = d.positions.find(p => p.symbol === t.ticker), px = pos ? pos.value / pos.qty : null, pl = t.pnl != null ? t.pnl : (t.status === "open" && pos ? pos.unrealized : null);
+  $("#app").innerHTML = `<p><a href="/karthik#trades">← All trades</a></p>
+  <div class="hero"><div class="l">${esc(t.id)} · ${statusChip(t.status)}</div><div class="v">${esc(t.ticker)}</div><div class="d">${esc(t.news_headline)}</div>
+    <div class="chips"><span class="chip ${pl > 0 ? "good" : pl < 0 ? "bad" : ""}">${pl != null ? arrow(pl) + " " + money(pl) : "no P&L"}</span>${t.entry_price ? `<span class="chip">${t.qty} sh @ ${money(t.entry_price)}</span>` : ""}<span class="chip">${esc(t.event_type)}</span></div></div>
+  ${t.status === "open" ? `<div class="card"><h2>Price vs stop and target</h2>${gauge(t, px)}</div>` : ""}
+  <div class="grid g2"><div class="card"><h2>🧾 Why this trade was made</h2><p>${esc(t.reason)}</p><p class="sub">Score ${t.score} = confidence ${t.confidence}, source trust ${(t.trust || 0).toFixed(2)}</p></div>
+  <div class="card"><h2>📰 The news behind it</h2><p><b>${esc(t.news_source)}</b> · ${ts(t.news_published_at)}</p><p><a href="${esc(t.news_url)}" target="_blank" rel="noopener">${esc(t.news_headline)} ↗</a></p><p class="sub" style="word-break:break-all">${esc(t.news_url)}</p></div></div>
+  <div class="card"><h2>Timeline</h2><div class="tl"><div class="it">Entry: ${t.entry_price ? money(t.entry_price) + " × " + t.qty + " · " + ts(t.entry_at) : "not filled"}</div><div class="it">Plan: ${esc(t.planned_exit)}</div><div class="it ${t.exit_price ? "good" : ""}">Exit: ${t.exit_price ? money(t.exit_price) + " · " + ts(t.exit_at) + " · " + esc(exitText(t.exit_reason)) : esc(exitText(t.exit_reason) || "still open")}</div></div>${t.pnl != null ? `<p>Result: <b class="${cls(t.pnl)}">${money(t.pnl)} (${pct(t.ret)})</b>, SPY ${pct(t.spy_ret)}</p>` : ""}</div>
+  <div class="card"><h2>Orders at Alpaca</h2><p class="sub">The entry order id is exactly this trade's id.</p><div class="scroll"><table><tr><th>Client order ID</th><th>Kind</th><th>Side</th><th>Qty</th><th>Filled</th><th>Avg price</th><th>Status</th></tr>${t.orders.map(o => `<tr><td>${esc(o.client_order_id || "(broker leg)")}</td><td>${o.kind}</td><td>${o.side}</td><td>${o.qty}</td><td>${o.filled_qty}</td><td>${o.filled_avg_price ? money(o.filled_avg_price) : ""}</td><td>${o.status}</td></tr>`).join("")}</table></div></div>`;
 });
 </script></body></html>

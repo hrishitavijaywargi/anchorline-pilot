@@ -1,18 +1,15 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><main id="m"><p class="card">Loading…</p></main>
-<script src="/config.js"></script><script src="/app.js"></script><script>
-load().then(d => { if (!d) return;
-  const id = (location.pathname.split("/").filter(Boolean)[1] || new URLSearchParams(location.search).get("f") || d.representative_family).toUpperCase();
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Family | Anchorline Pilot</title><link rel="stylesheet" href="/style.css"></head><body>
+<script src="/config.js"></script><script src="/app.js"></script><script>load().then(d => { if (!d) { shell("family", null, null); return; } shell("family", null, d); heartbeat(d);
+  const id = (location.pathname.split("/").filter(Boolean)[1] || d.representative_family).toUpperCase();
   const f = d.families[id] || d.families[d.representative_family], fid = d.families[id] ? id : d.representative_family;
-  shell(`${f.name}: your share`, "Anchorline Capital pilot (paper account). Representative family view");
-  fresh(d);
-  const start = d.start_equity * f.share, now = d.equity * f.share, pnl = now - start;
-  const c = curves(d)[0].pts.map(p => [p[0], p[1] * f.share]);
-  $("#m").innerHTML = `<div class="grid"><div class="card kpi"><b>${money(start)}</b><span>Starting allocation (${(f.share * 100).toFixed(2)}% of the portfolio)</span></div>
-   <div class="card kpi"><b>${money(now)}</b><span>Current value</span></div>
-   <div class="card kpi"><b class="${cls(pnl)}">${money(pnl)}</b><span>Profit / loss</span></div>
-   <div class="card kpi"><b class="${cls(pnl)}">${pct(ret(d))}</b><span>Return</span></div></div>
-   <div class="card"><h2>Your share over time</h2>${lineChart([{ name: f.name, color: "#1f4e8c", pts: c }], { fmt: v => "$" + Math.round(v).toLocaleString() })}</div>
-   <div class="card"><h2>What the system is doing</h2><p>${d.completed} trades completed so far; ${d.positions.length} position(s) open. Each trade is made only because of a specific news item and is sold within ${d.rules.max_hold_days} trading days.</p></div>
-   <div class="card mut"><b>Assumption:</b> the brief does not give each family's share, so the 14 families are assumed to hold equal 1/14 shares of the $100,000 (${money(100000 / 14)} each). Other family views: ${Object.keys(d.families).map(k => `<a href="/family/${k}">${k}</a>`).join(" ")}</div>`;
+  const start = d.start_equity * f.share, now = d.equity * f.share, pnl = now - start, s = spyRet(d);
+  $("#app").innerHTML = `<div class="hero"><div class="l">${esc(f.name)} · your share of the portfolio</div><div class="v">${money(now)}</div><div class="d ${cls(pnl)}">${arrow(pnl)} ${money(pnl)} (${pct(ret(d))}) since the start</div>
+    <div class="chips"><span class="chip">Started with ${money(start)}</span><span class="chip">${(f.share * 100).toFixed(2)}% share</span>${s != null ? `<span class="chip">Market ${pct(s)}</span>` : ""}</div></div>
+  <div class="card"><h2>📈 Your share over time</h2><div id="ch"></div></div>
+  <div class="grid g2"><div class="card"><h2>What the system is doing</h2><p>${d.completed} trades completed, ${d.positions.length} open. Each trade is made only because of a specific news item and is sold within ${d.rules.max_hold_days} trading days.</p><p><a href="/karthik">See all trades →</a></p></div>
+  <div class="card"><h2>Currently invested in</h2>${d.positions.length ? d.positions.map(p => `<div class="chip blue" style="margin:2px">${esc(p.symbol)} ${(p.pct * 100).toFixed(1)}%</div>`).join("") : "<span class='mut'>Nothing, all cash.</span>"}</div></div>
+  <div class="card"><h2>Switch family</h2><div class="filters">${Object.keys(d.families).map(k => `<button class="${k === fid ? "on" : ""}" onclick="location.href='/family/${k}'">${k}</button>`).join("")}</div>
+  <p class="sub"><b>Assumption:</b> the brief does not give each family's share, so the 14 families are assumed to hold equal 1/14 shares of the $100,000 (${money(100000 / 14)} each).</p></div>`;
+  const draw = () => lineChart($("#ch"), [{ name: f.name, color: "var(--s1)", pts: curves(d)[0].pts.map(p => [p[0], p[1] * f.share]) }], { fmt: eqFmt, label: "Family share over time" }); draw(); document.addEventListener("themechange", draw);
 });
 </script></body></html>

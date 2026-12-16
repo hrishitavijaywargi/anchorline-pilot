@@ -1,5 +1,9 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><title>Anchorline Pilot</title></head><body><main>
-<div class="card"><h2>Anchorline Capital: news-driven paper-trading pilot</h2><p>Choose a view:</p>
-<p><a href="/karthik"><b>Karthik</b></a>: every trade, its reason and news link, trust, costs, rule changes, emails<br>
-<a href="/family/F07"><b>Family view</b></a>: one representative family's share<br><a href="/owner"><b>Mr Anand</b></a>: overall summary</p></div></main>
-<script src="/app.js"></script><script>document.body.insertAdjacentHTML("beforeend",'<footer>Learning exercise using a paper account. Not investment advice.</footer>')</script></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Home | Anchorline Pilot</title><link rel="stylesheet" href="/style.css"></head><body>
+<script src="/config.js"></script><script src="/app.js"></script><script>load().then(d => { shell("", null, d); if (d) heartbeat(d);
+  const r = d ? ret(d) : 0, fam = d ? d.representative_family : "F07";
+  $("#app").innerHTML = `<div class="hero"><div class="l">Anchorline Capital · news-driven paper-trading pilot</div><div class="v">${d ? money(d.equity) : "…"}</div><div class="d">${d ? arrow(r) + " " + pct(r) + " since start" : ""}</div></div>
+  <p class="sub" style="margin:4px 4px 12px">Choose who is looking:</p>
+  <div class="quick"><a href="/karthik"><b>🧭 Karthik</b><span class="sub">Every trade, its reason and news link, learning, costs, rule changes, emails</span></a>
+  <a href="/family/${fam}"><b>👪 Family</b><span class="sub">One family's share, in plain language</span></a>
+  <a href="/owner"><b>🏛 Mr Anand</b><span class="sub">The overall summary and how money is protected</span></a></div>`; });
+</script></body></html>
